@@ -1,7 +1,9 @@
+import ipaddress
 import os
 import sys
+from urllib.parse import urlsplit
 
-from flask import Flask
+from flask import Flask, abort, request
 from flask_wtf.csrf import CSRFProtect
 
 from config import Config, BASE_DIR
@@ -21,6 +23,26 @@ def _get_resource_path(relative):
     return os.path.join(os.path.dirname(__file__), relative)
 
 
+def _host_is_allowed(host_header, allowed_names):
+    """Block DNS rebinding: a hostile site has to use a name of its own.
+
+    IP addresses and localhost are always accepted, other names must be listed.
+    """
+    try:
+        name = urlsplit('//' + host_header).hostname
+    except ValueError:
+        return False
+    if not name:
+        return False
+    if name == 'localhost' or name in allowed_names:
+        return True
+    try:
+        ipaddress.ip_address(name)
+    except ValueError:
+        return False
+    return True
+
+
 def create_app(config_class=Config):
     app = Flask(
         __name__,
@@ -28,6 +50,18 @@ def create_app(config_class=Config):
         static_folder=_get_resource_path('static'),
     )
     app.config.from_object(config_class)
+
+    allowed_names = {
+        name.strip().lower()
+        for name in app.config['ALLOWED_HOSTS'].split(',') if name.strip()
+    }
+
+    # Registered before CSRF so it runs first
+    @app.before_request
+    def check_host():
+        if not _host_is_allowed(request.host, allowed_names):
+            abort(400, 'Host not allowed. Add the name to ALLOWED_HOSTS.')
+
     csrf.init_app(app)
 
     # Ensure data directory exists

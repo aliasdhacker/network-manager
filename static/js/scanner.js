@@ -116,6 +116,13 @@ const DEVICE_CLASS_ICONS = {
     mobile:  '<i class="bi bi-phone text-primary"></i> Mobile',
 };
 
+// Names and banners come from devices on the network: never trust them as HTML
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+}
+
 function formatPorts(host) {
     let parts = [];
 
@@ -129,7 +136,7 @@ function formatPorts(host) {
     if (portKeys.length > 0) {
         const portBadges = portKeys.map(p => {
             const svc = ports[p];
-            return `<span class="badge bg-secondary me-1" title="Port ${p}">${svc}</span>`;
+            return `<span class="badge bg-secondary me-1" title="Port ${escapeHtml(p)}">${escapeHtml(svc)}</span>`;
         }).join('');
         parts.push(portBadges);
     }
@@ -145,7 +152,7 @@ function formatPorts(host) {
             // Clean up mDNS service type for display
             let label = s.replace('._tcp.local.', '').replace('_', '');
             if (label.length > 16) label = label.substring(0, 14) + '..';
-            return `<span class="badge bg-info text-dark me-1" title="${s}">${label}</span>`;
+            return `<span class="badge bg-info text-dark me-1" title="${escapeHtml(s)}">${escapeHtml(label)}</span>`;
         }).join('');
         parts.push(svcBadges);
         if (services.length > 3) {
@@ -182,14 +189,14 @@ async function loadResults() {
 
         const rowClass = h.is_new_device ? 'class="new-device-row"' : '';
         const deviceClass = h.device_class
-            ? (DEVICE_CLASS_ICONS[h.device_class] || h.device_class)
+            ? (DEVICE_CLASS_ICONS[h.device_class] || escapeHtml(h.device_class))
             : '-';
 
         return `<tr ${rowClass}>
-            <td><code class="mono">${h.ip_address}</code></td>
-            <td><code class="mono">${h.mac_address || '-'}</code></td>
-            <td>${h.hostname_resolved || '-'}</td>
-            <td>${h.manufacturer || '-'}</td>
+            <td><code class="mono">${escapeHtml(h.ip_address)}</code></td>
+            <td><code class="mono">${escapeHtml(h.mac_address || '-')}</code></td>
+            <td>${escapeHtml(h.hostname_resolved || '-')}</td>
+            <td>${escapeHtml(h.manufacturer || '-')}</td>
             <td>${deviceClass}</td>
             <td>${formatPorts(h)}</td>
             <td>${h.response_ms !== null ? h.response_ms + 'ms' : '-'}</td>

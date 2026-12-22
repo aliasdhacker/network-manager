@@ -124,7 +124,7 @@
                  data-ip="{{ ip_info.ip }}"
                  data-status="{{ ip_info.status }}"
                  {% if ip_info.device_id %}data-device-id="{{ ip_info.device_id }}"{% endif %}
-                 title="{{ ip_info.ip }}{% if ip_info.device_hostname %} - {{ ip_info.device_hostname }}{% endif %} ({{ ip_info.status }}){% if ip_info.is_new %} [NEW]{% elif ip_info.last_seen %} [ALIVE]{% endif %}"
+                 title="{{ ip_info.ip }}{% if ip_info.device_hostname %} - {{ ip_info.device_hostname|forceescape|forceescape }}{% endif %} ({{ ip_info.status }}){% if ip_info.is_new %} [NEW]{% elif ip_info.last_seen %} [ALIVE]{% endif %}"
                  {% if ip_info.status != 'free' %}
                  data-bs-toggle="popover"
                  data-bs-trigger="click"
@@ -133,9 +133,9 @@
                      Status: {{ ip_info.status }}<br>
                      {% if ip_info.is_new %}<span class='text-warning fw-bold'>Newly discovered</span><br>{% endif %}
                      {% if ip_info.last_seen %}Scan: <span class='text-success'>alive</span> ({{ ip_info.response_ms or '?' }}ms)<br>{% endif %}
-                     {% if ip_info.scan_mac %}MAC: {{ ip_info.scan_mac }}<br>{% endif %}
-                     {% if ip_info.device_hostname %}Device: {{ ip_info.device_hostname }}<br>
-                     {% elif ip_info.scan_hostname %}Hostname: {{ ip_info.scan_hostname }}<br>{% endif %}
+                     {% if ip_info.scan_mac %}MAC: {{ ip_info.scan_mac|forceescape|forceescape }}<br>{% endif %}
+                     {% if ip_info.device_hostname %}Device: {{ ip_info.device_hostname|forceescape|forceescape }}<br>
+                     {% elif ip_info.scan_hostname %}Hostname: {{ ip_info.scan_hostname|forceescape|forceescape }}<br>{% endif %}
                      {% if ip_info.device_id %}<a href='{{ url_for('devices.view_device', device_id=ip_info.device_id) }}'>View Device</a>{% endif %}"
                  {% endif %}>
             </div>

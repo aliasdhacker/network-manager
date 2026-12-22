@@ -25,6 +25,8 @@ class Config:
     # Server settings
     HOST = os.environ.get('HOST', '127.0.0.1')
     PORT = int(os.environ.get('PORT', '5000'))
+    # Host names accepted besides localhost and IP addresses (comma separated)
+    ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', '')
     # Werkzeug debugger runs arbitrary code, so it is opt-in (python app.py only)
     DEBUG_SERVER = os.environ.get('NETMANAGER_DEBUG') == '1'
 

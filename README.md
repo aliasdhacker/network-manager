@@ -38,6 +38,7 @@ Settings are read from environment variables.
 | `PORT`                 | `5000`               | Bind port                            |
 | `DATABASE_PATH`        | `data/netmanager.db` | SQLite database location             |
 | `SECRET_KEY`           | random per start     | Flask secret key                     |
+| `ALLOWED_HOSTS`        | none                 | Extra host names, comma separated    |
 | `NETMANAGER_DEBUG`     | off                  | `1` enables the debugger (`app.py`)  |
 | `SCAN_MAX_WORKERS`     | `50`                 | Concurrent ping threads              |
 | `SCAN_PING_TIMEOUT_MS` | `1000`               | Ping timeout in milliseconds         |
@@ -49,11 +50,8 @@ NetManager has no login. It accepts connections only from this computer by
 default; set `HOST=0.0.0.0` only on a network where you trust every device.
 Forms and JSON requests are protected against cross-site request forgery.
 
-Known limitations:
-
-- Names reported by devices on the network (hostnames, service names) are
-  shown on the scanner results page without HTML escaping.
-- The `Host` header is not checked, so DNS rebinding is not prevented.
+To prevent DNS rebinding, requests are accepted only when the `Host` header is
+`localhost`, an IP address, or a name listed in `ALLOWED_HOSTS`.
 
 The database holds a map of your network. Do not commit it.
 
