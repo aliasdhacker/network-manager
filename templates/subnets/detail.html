@@ -1,0 +1,332 @@
+{% extends "base.html" %}
+{% block title %}{{ subnet.name }} - NetManager{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ url_for('subnets.list_subnets') }}">Subnets</a></li>
+        <li class="breadcrumb-item active">{{ subnet.name }}</li>
+    </ol>
+</nav>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2>{{ subnet.name }}</h2>
+        <p class="text-muted mb-0">
+            <code class="mono">{{ subnet.cidr }}</code>
+            {% if subnet.vlan_id %} &middot; VLAN {{ subnet.vlan_id }}{% endif %}
+            {% if subnet.gateway_ip %} &middot; Gateway: <code class="mono">{{ subnet.gateway_ip }}</code>{% endif %}
+        </p>
+    </div>
+    <div>
+        <div class="btn-group">
+            <a href="{{ url_for('subnets.export_pdf', subnet_id=subnet.id) }}" class="btn btn-outline-light">
+                <i class="bi bi-file-pdf"></i> Export PDF
+            </a>
+            <button type="button" class="btn btn-outline-light dropdown-toggle dropdown-toggle-split"
+                    data-bs-toggle="dropdown" aria-expanded="false">
+                <span class="visually-hidden">Options</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li>
+                    <a class="dropdown-item" href="{{ url_for('subnets.export_pdf', subnet_id=subnet.id) }}">
+                        <i class="bi bi-list-check"></i> Assigned IPs only
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" href="{{ url_for('subnets.export_pdf', subnet_id=subnet.id, include_free=1) }}">
+                        <i class="bi bi-list-ul"></i> All IPs (with empty rows)
+                    </a>
+                </li>
+            </ul>
+        </div>
+        <a href="{{ url_for('subnets.edit_subnet', subnet_id=subnet.id) }}" class="btn btn-outline-secondary">
+            <i class="bi bi-pencil"></i> Edit
+        </a>
+        <a href="{{ url_for('scanner.scan_page') }}?subnet_id={{ subnet.id }}" class="btn btn-outline-info">
+            <i class="bi bi-broadcast"></i> Scan
+        </a>
+    </div>
+</div>
+
+{% if subnet.description %}
+<p>{{ subnet.description }}</p>
+{% endif %}
+
+<!-- Allocation Summary -->
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <div class="progress allocation-bar mb-2" style="height: 30px;">
+                    <div class="progress-bar bg-success" style="width: {{ allocation.pct_assigned }}%">
+                        {% if allocation.pct_assigned > 5 %}{{ allocation.assigned }} static{% endif %}
+                    </div>
+                    <div class="progress-bar bg-primary" style="width: {{ allocation.pct_dhcp }}%">
+                        {% if allocation.pct_dhcp > 5 %}{{ allocation.dhcp_reservation }} DHCP{% endif %}
+                    </div>
+                    <div class="progress-bar bg-warning" style="width: {{ allocation.pct_reserved }}%">
+                        {% if allocation.pct_reserved > 5 %}{{ allocation.reserved }} reserved{% endif %}
+                    </div>
+                    <div class="progress-bar" style="width: {{ allocation.pct_allocated }}%; background-color: #0dcaf0;">
+                        {% if allocation.pct_allocated > 5 %}{{ allocation.allocated }} allocated{% endif %}
+                    </div>
+                </div>
+                <div class="d-flex gap-3 text-sm">
+                    <span><span class="badge bg-success">&nbsp;</span> Static ({{ allocation.assigned }})</span>
+                    <span><span class="badge bg-primary">&nbsp;</span> DHCP ({{ allocation.dhcp_reservation }})</span>
+                    <span><span class="badge bg-warning">&nbsp;</span> Reserved ({{ allocation.reserved }})</span>
+                    <span><span class="badge" style="background-color:#0dcaf0;">&nbsp;</span> Allocated ({{ allocation.allocated }})</span>
+                    <span><span class="badge bg-secondary">&nbsp;</span> Free ({{ allocation.free }})</span>
+                </div>
+            </div>
+            <div class="col-md-4 text-end">
+                <h3>{{ allocation.pct_used }}% <small class="text-muted">used</small></h3>
+                <p class="text-muted mb-0">{{ allocation.used }} / {{ allocation.total }} IPs</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Free IP Finder -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">Find Free IPs</h5>
+    </div>
+    <div class="card-body">
+        <div class="input-group" style="max-width: 400px;">
+            <input type="number" id="freeIpCount" class="form-control" value="10" min="1" max="100"
+                   placeholder="Count">
+            <button class="btn btn-outline-primary" onclick="findFreeIps()">
+                <i class="bi bi-search"></i> Find
+            </button>
+        </div>
+        <div id="freeIpResults" class="mt-3"></div>
+    </div>
+</div>
+
+<!-- IP Address Grid -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">IP Address Map</h5>
+        {% if has_scan_data %}
+        <small class="text-muted">
+            <i class="bi bi-circle-fill text-success" style="font-size:0.5rem;"></i> = alive in last scan
+            &nbsp;&middot;&nbsp;
+            <i class="bi bi-circle-fill text-warning" style="font-size:0.5rem;"></i> = newly discovered
+        </small>
+        {% endif %}
+    </div>
+    <div class="card-body">
+        <div class="ip-grid">
+            {% for ip_info in ip_grid %}
+            <div class="ip-cell status-{{ ip_info.status }}{% if ip_info.last_seen %} scan-alive{% endif %}{% if ip_info.is_new %} scan-new{% endif %}"
+                 data-ip="{{ ip_info.ip }}"
+                 data-status="{{ ip_info.status }}"
+                 {% if ip_info.device_id %}data-device-id="{{ ip_info.device_id }}"{% endif %}
+                 title="{{ ip_info.ip }}{% if ip_info.device_hostname %} - {{ ip_info.device_hostname }}{% endif %} ({{ ip_info.status }}){% if ip_info.is_new %} [NEW]{% elif ip_info.last_seen %} [ALIVE]{% endif %}"
+                 {% if ip_info.status != 'free' %}
+                 data-bs-toggle="popover"
+                 data-bs-trigger="click"
+                 data-bs-html="true"
+                 data-bs-content="<strong>{{ ip_info.ip }}</strong><br>
+                     Status: {{ ip_info.status }}<br>
+                     {% if ip_info.is_new %}<span class='text-warning fw-bold'>Newly discovered</span><br>{% endif %}
+                     {% if ip_info.last_seen %}Scan: <span class='text-success'>alive</span> ({{ ip_info.response_ms or '?' }}ms)<br>{% endif %}
+                     {% if ip_info.scan_mac %}MAC: {{ ip_info.scan_mac }}<br>{% endif %}
+                     {% if ip_info.device_hostname %}Device: {{ ip_info.device_hostname }}<br>
+                     {% elif ip_info.scan_hostname %}Hostname: {{ ip_info.scan_hostname }}<br>{% endif %}
+                     {% if ip_info.device_id %}<a href='{{ url_for('devices.view_device', device_id=ip_info.device_id) }}'>View Device</a>{% endif %}"
+                 {% endif %}>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Assignment Table -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">IP Assignments ({{ assignments|length }})</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-compact mb-0">
+                <thead>
+                    <tr>
+                        <th>IP Address</th>
+                        <th>Hostname</th>
+                        <th>MAC</th>
+                        <th>Type</th>
+                        <th>DNS Name</th>
+                        <th>Description</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in assignments %}
+                    <tr>
+                        <td><code class="mono">{{ a.ip_address }}</code></td>
+                        <td>
+                            {% if a.device_id %}
+                            <a href="{{ url_for('devices.view_device', device_id=a.device_id) }}">
+                                {{ a.device_hostname or '-' }}
+                            </a>
+                            {% else %}
+                            <span class="text-muted">Unassigned</span>
+                            {% endif %}
+                        </td>
+                        <td><code class="mono">{{ a.device_mac or '-' }}</code></td>
+                        <td>
+                            {% if a.assignment_type == 'static' %}
+                            <span class="badge bg-success">Static</span>
+                            {% elif a.assignment_type == 'dhcp_reservation' %}
+                            <span class="badge bg-primary">DHCP</span>
+                            {% elif a.assignment_type == 'reserved' %}
+                            <span class="badge bg-warning">Reserved</span>
+                            {% elif a.assignment_type == 'allocated' %}
+                            <span class="badge" style="background-color:#0dcaf0;">Allocated</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ a.assignment_type }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ a.dns_hostname or '-' }}</td>
+                        <td>{{ a.description or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<!-- Quick Assign Modal -->
+<div class="modal fade" id="quickAssignModal" tabindex="-1" aria-labelledby="quickAssignLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="quickAssignLabel">
+                    <i class="bi bi-plus-circle"></i> Assign IP Address
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">IP Address</label>
+                    <input type="text" class="form-control mono" id="assignIp" readonly>
+                </div>
+                <div class="mb-3">
+                    <label for="assignHostname" class="form-label">Hostname</label>
+                    <input type="text" class="form-control" id="assignHostname"
+                           placeholder="e.g., example-host">
+                </div>
+                <div class="mb-3">
+                    <label for="assignMac" class="form-label">MAC Address</label>
+                    <input type="text" class="form-control mono" id="assignMac"
+                           placeholder="AA:BB:CC:DD:EE:FF">
+                </div>
+                <div class="mb-3">
+                    <label for="assignType" class="form-label">Assignment Type</label>
+                    <select class="form-select" id="assignType">
+                        <option value="allocated">Allocated (pre-assigned / planned)</option>
+                        <option value="static">Static</option>
+                        <option value="dhcp_reservation">DHCP Reservation</option>
+                        <option value="reserved">Reserved</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="assignDns" class="form-label">DNS Hostname</label>
+                    <input type="text" class="form-control" id="assignDns"
+                           placeholder="e.g., host.example.test">
+                </div>
+                <div class="mb-3">
+                    <label for="assignDesc" class="form-label">Description / Notes</label>
+                    <input type="text" class="form-control" id="assignDesc"
+                           placeholder="e.g., Planned for new file server">
+                </div>
+                <div id="assignError" class="alert alert-danger d-none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-info" id="assignSubmitBtn" onclick="submitQuickAssign()">
+                    <i class="bi bi-check-lg"></i> Assign
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/subnet_detail.js') }}"></script>
+<script>
+const SUBNET_ID = {{ subnet.id }};
+const QUICK_ASSIGN_URL = '{{ url_for("subnets.quick_assign", subnet_id=subnet.id) }}';
+
+function findFreeIps() {
+    const count = document.getElementById('freeIpCount').value;
+    fetch('{{ url_for("subnets.free_ips", subnet_id=subnet.id) }}?count=' + count)
+        .then(r => r.json())
+        .then(data => {
+            const div = document.getElementById('freeIpResults');
+            if (data.free_ips.length === 0) {
+                div.innerHTML = '<div class="alert alert-warning">No free IPs available.</div>';
+                return;
+            }
+            let html = '<div class="row g-2">';
+            data.free_ips.forEach(ip => {
+                html += `<div class="col-auto"><code class="mono badge bg-secondary">${ip}</code></div>`;
+            });
+            html += '</div>';
+            div.innerHTML = html;
+        });
+}
+
+function submitQuickAssign() {
+    const btn = document.getElementById('assignSubmitBtn');
+    const errDiv = document.getElementById('assignError');
+    errDiv.classList.add('d-none');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Assigning...';
+
+    const payload = {
+        ip_address: document.getElementById('assignIp').value,
+        hostname: document.getElementById('assignHostname').value.trim() || null,
+        mac_address: document.getElementById('assignMac').value.trim() || null,
+        assignment_type: document.getElementById('assignType').value,
+        dns_hostname: document.getElementById('assignDns').value.trim() || null,
+        description: document.getElementById('assignDesc').value.trim() || null,
+    };
+
+    fetch(QUICK_ASSIGN_URL, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken()},
+        body: JSON.stringify(payload),
+    })
+    .then(r => {
+        if (!r.ok) {
+            return r.text().then(text => {
+                try { return JSON.parse(text); }
+                catch(e) { return {error: 'Server error (' + r.status + ')'}; }
+            });
+        }
+        return r.json();
+    })
+    .then(data => {
+        if (data.error) {
+            errDiv.textContent = data.error;
+            errDiv.classList.remove('d-none');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check-lg"></i> Assign';
+            return;
+        }
+        // Success — reload page to reflect the new assignment
+        window.location.reload();
+    })
+    .catch(err => {
+        errDiv.textContent = 'Request failed: ' + err;
+        errDiv.classList.remove('d-none');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check-lg"></i> Assign';
+    });
+}
+</script>
+{% endblock %}

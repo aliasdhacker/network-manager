@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Devices - NetManager{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>
+        <i class="bi bi-pc-display"></i> Devices ({{ total }})
+        {% if new_device_ids %}
+        <span class="badge bg-warning text-dark ms-2 fs-6"><i class="bi bi-stars"></i> {{ new_device_ids|length }} new</span>
+        {% endif %}
+    </h2>
+    <a href="{{ url_for('devices.new_device') }}" class="btn btn-primary">
+        <i class="bi bi-plus-lg"></i> Add Device
+    </a>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label">Search</label>
+                <input type="text" name="search" class="form-control" value="{{ search }}"
+                       placeholder="Hostname, IP, MAC, or notes...">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Subnet</label>
+                <select name="subnet_id" class="form-select">
+                    <option value="">All Subnets</option>
+                    {% for s in subnets %}
+                    <option value="{{ s.id }}" {% if subnet_id == s.id %}selected{% endif %}>
+                        {{ s.name }} ({{ s.cidr }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Type</label>
+                <select name="device_type" class="form-select">
+                    <option value="">All Types</option>
+                    {% for dt in device_types %}
+                    <option value="{{ dt }}" {% if device_type == dt %}selected{% endif %}>{{ dt }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Tag</label>
+                <select name="tag" class="form-select">
+                    <option value="">All Tags</option>
+                    {% for t in tags %}
+                    <option value="{{ t.name }}" {% if tag == t.name %}selected{% endif %}>{{ t.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-outline-primary w-100">
+                    <i class="bi bi-funnel"></i> Filter
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if devices %}
+<div class="table-responsive">
+    <table class="table table-hover">
+        <thead>
+            <tr>
+                <th>Hostname</th>
+                <th>IP Address(es)</th>
+                <th>MAC</th>
+                <th>Type</th>
+                <th>Tags</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for d in devices %}
+            <tr{% if d.id in new_device_ids %} class="new-device-row"{% endif %}>
+                <td>
+                    <a href="{{ url_for('devices.view_device', device_id=d.id) }}">
+                        {{ d.hostname or 'Unnamed' }}
+                    </a>
+                    {% if d.id in new_device_ids %}
+                    <span class="badge bg-warning text-dark ms-1 new-device-badge"><i class="bi bi-stars"></i> NEW</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% for ip in d.ips %}
+                    <code class="mono">{{ ip.ip_address }}</code>
+                    {% if not loop.last %}<br>{% endif %}
+                    {% else %}
+                    <span class="text-muted">No IPs</span>
+                    {% endfor %}
+                </td>
+                <td><code class="mono">{{ d.mac_address or '-' }}</code></td>
+                <td>
+                    <span class="badge bg-secondary">{{ d.device_type }}</span>
+                </td>
+                <td>
+                    {% for t in d.tags %}
+                    <span class="tag-badge" style="background-color: {{ t.color }}; color: white;">
+                        {{ t.name }}
+                    </span>
+                    {% endfor %}
+                </td>
+                <td class="text-end">
+                    <a href="{{ url_for('devices.view_device', device_id=d.id) }}"
+                       class="btn btn-sm btn-outline-light">View</a>
+                    <a href="{{ url_for('devices.edit_device', device_id=d.id) }}"
+                       class="btn btn-sm btn-outline-secondary">Edit</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<nav>
+    <ul class="pagination justify-content-center">
+        <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+            <a class="page-link" href="?page={{ page - 1 }}&search={{ search }}&subnet_id={{ subnet_id or '' }}&tag={{ tag }}&device_type={{ device_type }}">Previous</a>
+        </li>
+        {% for p in range(1, total_pages + 1) %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+            <a class="page-link" href="?page={{ p }}&search={{ search }}&subnet_id={{ subnet_id or '' }}&tag={{ tag }}&device_type={{ device_type }}">{{ p }}</a>
+        </li>
+        {% endfor %}
+        <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+            <a class="page-link" href="?page={{ page + 1 }}&search={{ search }}&subnet_id={{ subnet_id or '' }}&tag={{ tag }}&device_type={{ device_type }}">Next</a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+
+{% else %}
+<div class="card">
+    <div class="card-body text-center py-5">
+        <i class="bi bi-pc-display fs-1 text-muted"></i>
+        <h4 class="mt-3">No devices found</h4>
+        {% if search or subnet_id or tag or device_type %}
+        <p class="text-muted">Try adjusting your filters.</p>
+        <a href="{{ url_for('devices.list_devices') }}" class="btn btn-outline-secondary">Clear Filters</a>
+        {% else %}
+        <p class="text-muted">Add devices manually or scan your network to discover them.</p>
+        <a href="{{ url_for('devices.new_device') }}" class="btn btn-primary me-2">
+            <i class="bi bi-plus-lg"></i> Add Device
+        </a>
+        <a href="{{ url_for('scanner.scan_page') }}" class="btn btn-outline-info">
+            <i class="bi bi-broadcast"></i> Scan Network
+        </a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}

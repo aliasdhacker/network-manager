@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Import/Export - NetManager{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="bi bi-arrow-left-right"></i> Import / Export</h2>
+
+<div class="row g-4">
+    <!-- Import -->
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header"><h5 class="mb-0"><i class="bi bi-box-arrow-in-down"></i> Import</h5></div>
+            <div class="card-body">
+                <p>Import device and IP assignment data from configuration files.</p>
+                <div class="list-group">
+                    <a href="{{ url_for('integration.import_page') }}" class="list-group-item list-group-item-action">
+                        <strong>ISC DHCP Config</strong>
+                        <br><small class="text-muted">Import from dhcpd.conf files</small>
+                    </a>
+                    <a href="{{ url_for('integration.import_page') }}?format=dnsmasq" class="list-group-item list-group-item-action">
+                        <strong>dnsmasq Config</strong>
+                        <br><small class="text-muted">Import dhcp-host entries</small>
+                    </a>
+                    <a href="{{ url_for('integration.import_page') }}?format=bind_zone" class="list-group-item list-group-item-action">
+                        <strong>BIND Zone File</strong>
+                        <br><small class="text-muted">Import A/PTR records</small>
+                    </a>
+                    <a href="{{ url_for('integration.import_page') }}?format=csv" class="list-group-item list-group-item-action">
+                        <strong>CSV</strong>
+                        <br><small class="text-muted">Import from spreadsheet export</small>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export -->
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header"><h5 class="mb-0"><i class="bi bi-box-arrow-up"></i> Export</h5></div>
+            <div class="card-body">
+                <p>Export your network data to configuration files.</p>
+
+                <form id="exportForm">
+                    <div class="mb-3">
+                        <label class="form-label">Subnets to export</label>
+                        {% for s in subnets %}
+                        <div class="form-check">
+                            <input class="form-check-input export-subnet" type="checkbox"
+                                   value="{{ s.id }}" id="export_subnet_{{ s.id }}" checked>
+                            <label class="form-check-label" for="export_subnet_{{ s.id }}">
+                                {{ s.name }} ({{ s.cidr }})
+                            </label>
+                        </div>
+                        {% endfor %}
+                        {% if not subnets %}
+                        <p class="text-muted">No subnets to export.</p>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="exportDomain" class="form-label">Domain (for DNS exports)</label>
+                        <input type="text" id="exportDomain" class="form-control" value="example.test">
+                    </div>
+
+                    <div class="list-group">
+                        <a href="#" onclick="doExport('isc_dhcp')" class="list-group-item list-group-item-action">
+                            <strong>ISC DHCP Config</strong> <small class="text-muted">dhcpd.conf</small>
+                        </a>
+                        <a href="#" onclick="doExport('dnsmasq')" class="list-group-item list-group-item-action">
+                            <strong>dnsmasq Config</strong>
+                        </a>
+                        <a href="#" onclick="doExport('bind_forward')" class="list-group-item list-group-item-action">
+                            <strong>BIND Forward Zone</strong> <small class="text-muted">A records</small>
+                        </a>
+                        <a href="#" onclick="doExport('bind_reverse')" class="list-group-item list-group-item-action">
+                            <strong>BIND Reverse Zone</strong> <small class="text-muted">PTR records</small>
+                        </a>
+                        <a href="#" onclick="doExport('csv')" class="list-group-item list-group-item-action">
+                            <strong>CSV</strong> <small class="text-muted">Spreadsheet format</small>
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function doExport(format) {
+    const subnetIds = [];
+    document.querySelectorAll('.export-subnet:checked').forEach(cb => {
+        subnetIds.push(cb.value);
+    });
+
+    const domain = document.getElementById('exportDomain').value;
+    let url = `/integration/export/${format}?domain=${encodeURIComponent(domain)}`;
+    subnetIds.forEach(id => { url += `&subnet_ids=${id}`; });
+
+    window.location.href = url;
+}
+</script>
+{% endblock %}

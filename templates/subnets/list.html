@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Subnets - NetManager{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-diagram-3"></i> Subnets</h2>
+    <a href="{{ url_for('subnets.new_subnet') }}" class="btn btn-primary">
+        <i class="bi bi-plus-lg"></i> Add Subnet
+    </a>
+</div>
+
+{% if subnets %}
+<div class="table-responsive">
+    <table class="table table-hover">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>CIDR</th>
+                <th>VLAN</th>
+                <th>Gateway</th>
+                <th>Total IPs</th>
+                <th>Used</th>
+                <th>Free</th>
+                <th style="min-width: 200px;">Allocation</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in subnets %}
+            <tr>
+                <td><a href="{{ url_for('subnets.view_subnet', subnet_id=s.id) }}">{{ s.name }}</a></td>
+                <td><code class="mono">{{ s.cidr }}</code></td>
+                <td>{{ s.vlan_id or '-' }}</td>
+                <td><code class="mono">{{ s.gateway_ip or '-' }}</code></td>
+                <td>{{ s.allocation.total }}</td>
+                <td>{{ s.allocation.used }}</td>
+                <td>{{ s.allocation.free }}</td>
+                <td>
+                    <div class="progress allocation-bar">
+                        <div class="progress-bar bg-success" style="width: {{ s.allocation.pct_assigned }}%"
+                             title="Static: {{ s.allocation.assigned }}"></div>
+                        <div class="progress-bar bg-primary" style="width: {{ s.allocation.pct_dhcp }}%"
+                             title="DHCP: {{ s.allocation.dhcp_reservation }}"></div>
+                        <div class="progress-bar bg-warning" style="width: {{ s.allocation.pct_reserved }}%"
+                             title="Reserved: {{ s.allocation.reserved }}"></div>
+                    </div>
+                    <small class="text-muted">{{ s.allocation.pct_used }}% used</small>
+                </td>
+                <td class="text-end">
+                    <a href="{{ url_for('subnets.export_pdf', subnet_id=s.id) }}"
+                       class="btn btn-sm btn-outline-light" title="Export PDF">
+                        <i class="bi bi-file-pdf"></i></a>
+                    <a href="{{ url_for('subnets.view_subnet', subnet_id=s.id) }}"
+                       class="btn btn-sm btn-outline-light">View</a>
+                    <a href="{{ url_for('subnets.edit_subnet', subnet_id=s.id) }}"
+                       class="btn btn-sm btn-outline-secondary">Edit</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="card">
+    <div class="card-body text-center py-5">
+        <i class="bi bi-diagram-3 fs-1 text-muted"></i>
+        <h4 class="mt-3">No subnets configured</h4>
+        <p class="text-muted">Add your first subnet to start tracking IP addresses.</p>
+        <a href="{{ url_for('subnets.new_subnet') }}" class="btn btn-primary">
+            <i class="bi bi-plus-lg"></i> Add Subnet
+        </a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

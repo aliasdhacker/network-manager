@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{% if subnet %}Edit Subnet{% else %}New Subnet{% endif %} - NetManager{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ url_for('subnets.list_subnets') }}">Subnets</a></li>
+        <li class="breadcrumb-item active">{% if subnet %}Edit{{ else }}New{% endif %}</li>
+    </ol>
+</nav>
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">{% if subnet %}Edit Subnet{% else %}New Subnet{% endif %}</h4>
+            </div>
+            <div class="card-body">
+                <form method="POST"
+                      action="{% if subnet %}{{ url_for('subnets.update_subnet', subnet_id=subnet.id) }}{% else %}{{ url_for('subnets.create_subnet') }}{% endif %}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="name" name="name"
+                               value="{{ subnet.name if subnet else '' }}" required
+                               placeholder="e.g., Lab, Guest Wi-Fi">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="cidr" class="form-label">CIDR <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control mono" id="cidr" name="cidr"
+                               value="{{ subnet.cidr if subnet else '' }}" required
+                               placeholder="e.g., 192.0.2.0/24">
+                        <div class="form-text">Network address in CIDR notation.</div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="vlan_id" class="form-label">VLAN ID</label>
+                            <input type="number" class="form-control" id="vlan_id" name="vlan_id"
+                                   value="{{ subnet.vlan_id if subnet and subnet.vlan_id else '' }}"
+                                   min="1" max="4094" placeholder="Optional">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="gateway_ip" class="form-label">Gateway IP</label>
+                            <input type="text" class="form-control mono" id="gateway_ip" name="gateway_ip"
+                                   value="{{ subnet.gateway_ip if subnet and subnet.gateway_ip else '' }}"
+                                   placeholder="e.g., 192.0.2.1">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Description</label>
+                        <textarea class="form-control" id="description" name="description"
+                                  rows="2">{{ subnet.description if subnet else '' }}</textarea>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-lg"></i> {% if subnet %}Update{% else %}Create{% endif %}
+                        </button>
+                        <a href="{{ url_for('subnets.list_subnets') }}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

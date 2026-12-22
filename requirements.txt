@@ -1,0 +1,9 @@
+Flask==3.1.*
+Flask-WTF==1.2.*
+mac-vendor-lookup==0.1.*
+python-dotenv==1.0.*
+waitress==3.0.*
+fpdf2==2.8.*
+zeroconf==0.136.*
+pytest==8.*
+pytest-cov==6.*

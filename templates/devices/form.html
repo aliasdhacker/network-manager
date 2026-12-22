@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}{% if device %}Edit Device{% else %}New Device{% endif %} - NetManager{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ url_for('devices.list_devices') }}">Devices</a></li>
+        <li class="breadcrumb-item active">{% if device %}Edit{% else %}New{% endif %}</li>
+    </ol>
+</nav>
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">{% if device %}Edit Device{% else %}New Device{% endif %}</h4>
+            </div>
+            <div class="card-body">
+                <form method="POST"
+                      action="{% if device %}{{ url_for('devices.update_device', device_id=device.id) }}{% else %}{{ url_for('devices.create_device') }}{% endif %}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="hostname" class="form-label">Hostname</label>
+                            <input type="text" class="form-control" id="hostname" name="hostname"
+                                   value="{{ device.hostname if device else '' }}"
+                                   placeholder="e.g., example-host">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="mac_address" class="form-label">MAC Address</label>
+                            <input type="text" class="form-control mono" id="mac_address" name="mac_address"
+                                   value="{{ device.mac_address if device else '' }}"
+                                   placeholder="AA:BB:CC:DD:EE:FF">
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="device_type" class="form-label">Device Type</label>
+                            <select class="form-select" id="device_type" name="device_type">
+                                {% for dt in device_types %}
+                                <option value="{{ dt }}"
+                                    {% if device and device.device_type == dt %}selected{% endif %}>
+                                    {{ dt }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="manufacturer" class="form-label">Manufacturer</label>
+                            <input type="text" class="form-control" id="manufacturer" name="manufacturer"
+                                   value="{{ device.manufacturer if device else '' }}"
+                                   placeholder="e.g., Dell, Cisco">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="os_info" class="form-label">OS</label>
+                            <input type="text" class="form-control" id="os_info" name="os_info"
+                                   value="{{ device.os_info if device else '' }}"
+                                   placeholder="e.g., Windows 11">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="location" class="form-label">Location</label>
+                        <input type="text" class="form-control" id="location" name="location"
+                               value="{{ device.location if device else '' }}"
+                               placeholder="e.g., Rack 3, U12">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="notes" class="form-label">Notes</label>
+                        <textarea class="form-control" id="notes" name="notes"
+                                  rows="2">{{ device.notes if device else '' }}</textarea>
+                    </div>
+
+                    {% if not device %}
+                    <!-- Initial IP assignment for new devices -->
+                    <hr>
+                    <h5>Initial IP Assignment (Optional)</h5>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="ip_address" class="form-label">IP Address</label>
+                            <input type="text" class="form-control mono" id="ip_address" name="ip_address"
+                                   placeholder="e.g., 192.0.2.50">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="subnet_id" class="form-label">Subnet</label>
+                            <select class="form-select" id="subnet_id" name="subnet_id">
+                                <option value="">Select subnet...</option>
+                                {% for s in subnets %}
+                                <option value="{{ s.id }}">{{ s.name }} ({{ s.cidr }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="assignment_type" class="form-label">Type</label>
+                            <select class="form-select" id="assignment_type" name="assignment_type">
+                                <option value="static">Static</option>
+                                <option value="dhcp_reservation">DHCP Reservation</option>
+                                <option value="reserved">Reserved</option>
+                                <option value="allocated">Allocated</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="dns_hostname" class="form-label">DNS Hostname</label>
+                        <input type="text" class="form-control" id="dns_hostname" name="dns_hostname"
+                               placeholder="e.g., host.example.test">
+                    </div>
+                    {% endif %}
+
+                    <!-- Tags -->
+                    <hr>
+                    <h5>Tags</h5>
+                    <div class="mb-3">
+                        {% for t in tags %}
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="checkbox" name="tags"
+                                   value="{{ t.id }}" id="tag_{{ t.id }}"
+                                   {% if device_tags and t.id in device_tags|map(attribute='id')|list %}checked{% endif %}>
+                            <label class="form-check-label" for="tag_{{ t.id }}">
+                                <span class="tag-badge" style="background-color: {{ t.color }}; color: white;">
+                                    {{ t.name }}
+                                </span>
+                            </label>
+                        </div>
+                        {% endfor %}
+                        {% if not tags %}
+                        <p class="text-muted">No tags created yet.</p>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-lg"></i> {% if device %}Update{% else %}Create{% endif %}
+                        </button>
+                        <a href="{{ url_for('devices.list_devices') }}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

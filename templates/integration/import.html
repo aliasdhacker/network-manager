@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Import - NetManager{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ url_for('integration.hub') }}">Import/Export</a></li>
+        <li class="breadcrumb-item active">Import</li>
+    </ol>
+</nav>
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header"><h4 class="mb-0">Import Configuration</h4></div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data"
+                      action="{{ url_for('integration.import_file') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label for="format" class="form-label">File Format</label>
+                        <select id="format" name="format" class="form-select">
+                            <option value="isc_dhcp" {% if request.args.get('format') == 'isc_dhcp' %}selected{% endif %}>
+                                ISC DHCP Config (dhcpd.conf)
+                            </option>
+                            <option value="dnsmasq" {% if request.args.get('format') == 'dnsmasq' %}selected{% endif %}>
+                                dnsmasq Config
+                            </option>
+                            <option value="bind_zone" {% if request.args.get('format') == 'bind_zone' %}selected{% endif %}>
+                                BIND Zone File
+                            </option>
+                            <option value="csv" {% if request.args.get('format') == 'csv' %}selected{% endif %}>
+                                CSV
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="file" class="form-label">File</label>
+                        <input type="file" id="file" name="file" class="form-control" required>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-upload"></i> Upload & Preview
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

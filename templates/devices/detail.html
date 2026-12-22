@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}{{ device.hostname or 'Device' }} - NetManager{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ url_for('devices.list_devices') }}">Devices</a></li>
+        <li class="breadcrumb-item active">{{ device.hostname or 'Unnamed' }}</li>
+    </ol>
+</nav>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2>{{ device.hostname or 'Unnamed Device' }}</h2>
+        <div>
+            {% for t in tags %}
+            <span class="tag-badge" style="background-color: {{ t.color }}; color: white;">{{ t.name }}</span>
+            {% endfor %}
+        </div>
+    </div>
+    <div>
+        <a href="{{ url_for('devices.edit_device', device_id=device.id) }}" class="btn btn-outline-secondary">
+            <i class="bi bi-pencil"></i> Edit
+        </a>
+        <form method="POST" action="{{ url_for('devices.delete_device', device_id=device.id) }}"
+              class="d-inline" onsubmit="return confirm('Deactivate this device?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-danger">
+                <i class="bi bi-trash"></i> Deactivate
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Device Info -->
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="mb-0">Device Information</h5></div>
+            <div class="card-body">
+                <table class="table table-borderless mb-0">
+                    <tr><th style="width:140px">Hostname</th><td>{{ device.hostname or '-' }}</td></tr>
+                    <tr><th>MAC Address</th><td><code class="mono">{{ device.mac_address or '-' }}</code></td></tr>
+                    <tr><th>Type</th><td><span class="badge bg-secondary">{{ device.device_type }}</span></td></tr>
+                    <tr><th>Manufacturer</th><td>{{ device.manufacturer or '-' }}</td></tr>
+                    <tr><th>OS</th><td>{{ device.os_info or '-' }}</td></tr>
+                    <tr><th>Location</th><td>{{ device.location or '-' }}</td></tr>
+                    <tr><th>Status</th>
+                        <td>{% if device.is_active %}
+                            <span class="badge bg-success">Active</span>
+                            {% else %}
+                            <span class="badge bg-danger">Inactive</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr><th>Created</th><td>{{ device.created_at[:16] }}</td></tr>
+                    <tr><th>Updated</th><td>{{ device.updated_at[:16] }}</td></tr>
+                </table>
+                {% if device.notes %}
+                <hr>
+                <h6>Notes</h6>
+                <p>{{ device.notes }}</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- IP Assignments -->
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">IP Assignments</h5>
+            </div>
+            <div class="card-body">
+                {% if assignments %}
+                <table class="table table-compact">
+                    <thead>
+                        <tr>
+                            <th>IP Address</th>
+                            <th>Subnet</th>
+                            <th>Type</th>
+                            <th>DNS</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for a in assignments %}
+                        <tr>
+                            <td><code class="mono">{{ a.ip_address }}</code></td>
+                            <td>
+                                <a href="{{ url_for('subnets.view_subnet', subnet_id=a.subnet_id) }}">
+                                    {{ a.subnet_name }}
+                                </a>
+                            </td>
+                            <td><span class="badge bg-{% if a.assignment_type == 'static' %}success{% elif a.assignment_type == 'dhcp_reservation' %}primary{% else %}warning{% endif %}">{{ a.assignment_type }}</span></td>
+                            <td>{{ a.dns_hostname or '-' }}</td>
+                            <td>
+                                <form method="POST"
+                                      action="{{ url_for('devices.release_ip', device_id=device.id, assignment_id=a.id) }}"
+                                      class="d-inline"
+                                      onsubmit="return confirm('Release this IP?')">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Release">
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-muted">No IP addresses assigned.</p>
+                {% endif %}
+
+                <hr>
+                <h6>Add IP Assignment</h6>
+                <form method="POST" action="{{ url_for('devices.add_ip', device_id=device.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="row g-2">
+                        <div class="col-5">
+                            <input type="text" name="ip_address" class="form-control form-control-sm mono"
+                                   placeholder="IP Address" required>
+                        </div>
+                        <div class="col-4">
+                            <select name="subnet_id" class="form-select form-select-sm" required>
+                                <option value="">Subnet...</option>
+                                {% for s in subnets %}
+                                <option value="{{ s.id }}">{{ s.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-3">
+                            <button type="submit" class="btn btn-sm btn-outline-primary w-100">Add</button>
+                        </div>
+                    </div>
+                    <div class="row g-2 mt-1">
+                        <div class="col-5">
+                            <select name="assignment_type" class="form-select form-select-sm">
+                                <option value="static">Static</option>
+                                <option value="dhcp_reservation">DHCP Reservation</option>
+                                <option value="reserved">Reserved</option>
+                            </select>
+                        </div>
+                        <div class="col-7">
+                            <input type="text" name="dns_hostname" class="form-control form-control-sm"
+                                   placeholder="DNS hostname (optional)">
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

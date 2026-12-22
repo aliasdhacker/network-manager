@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Network Scanner - NetManager{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="bi bi-broadcast"></i> Network Scanner</h2>
+
+<div class="row">
+    <!-- Scan Controls -->
+    <div class="col-md-4">
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="mb-0">Scan Controls</h5></div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label for="subnetSelect" class="form-label">Subnet</label>
+                    <select id="subnetSelect" class="form-select">
+                        {% for s in subnets %}
+                        <option value="{{ s.id }}" {% if request.args.get('subnet_id')|int == s.id %}selected{% endif %}>
+                            {{ s.name }} ({{ s.cidr }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Scan Type</label>
+                    <select id="scanType" class="form-select">
+                        <option value="combined">Quick (Ping + ARP)</option>
+                        <option value="deep">Deep (+ mDNS, SSDP, Port Scan)</option>
+                        <option value="ping">Ping Only</option>
+                    </select>
+                    <div class="form-text text-muted" id="scanTypeHelp">
+                        Quick: ping sweep + ARP table. Deep: adds mDNS/SSDP discovery and TCP port fingerprinting.
+                    </div>
+                </div>
+                <button id="startScanBtn" class="btn btn-primary w-100" onclick="startScan()">
+                    <i class="bi bi-play-fill"></i> Start Scan
+                </button>
+            </div>
+        </div>
+
+        <!-- Progress -->
+        <div class="card mb-4" id="progressCard" style="display: none;">
+            <div class="card-header"><h5 class="mb-0">Progress</h5></div>
+            <div class="card-body">
+                <div class="progress mb-2" style="height: 24px;">
+                    <div id="progressBar" class="progress-bar scan-progress bg-info" style="width: 0%">0%</div>
+                </div>
+                <p class="text-muted mb-0" id="progressText">Preparing scan...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Results <span id="resultCount" class="badge bg-info">0</span></h5>
+                <a id="viewSubnetBtn" href="#" class="btn btn-sm btn-outline-primary" style="display: none;">
+                    <i class="bi bi-diagram-3"></i> View Subnet IP Map
+                </a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover table-compact mb-0">
+                        <thead>
+                            <tr>
+                                <th>IP Address</th>
+                                <th>MAC Address</th>
+                                <th>Hostname</th>
+                                <th>Manufacturer</th>
+                                <th>Type</th>
+                                <th>Ports / Services</th>
+                                <th>Response</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultsBody">
+                            <tr>
+                                <td colspan="8" class="text-center text-muted py-4">
+                                    Select a subnet and start a scan.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Scans -->
+{% if recent_scans %}
+<div class="card mt-4">
+    <div class="card-header"><h5 class="mb-0">Recent Scans</h5></div>
+    <div class="card-body p-0">
+        <table class="table table-hover table-compact mb-0">
+            <thead>
+                <tr>
+                    <th>Subnet</th>
+                    <th>Type</th>
+                    <th>Started</th>
+                    <th>Status</th>
+                    <th>Hosts Found</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for scan in recent_scans %}
+                <tr>
+                    <td>{{ scan.subnet_name or 'All' }}</td>
+                    <td>{{ scan.scan_type }}</td>
+                    <td>{{ scan.started_at[:16] }}</td>
+                    <td>
+                        {% if scan.status == 'completed' %}
+                        <span class="badge bg-success">Completed</span>
+                        {% elif scan.status == 'running' %}
+                        <span class="badge bg-warning">Running</span>
+                        {% else %}
+                        <span class="badge bg-danger">{{ scan.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ scan.total_hosts }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/scanner.js') }}"></script>
+{% endblock %}
