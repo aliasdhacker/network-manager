@@ -2,6 +2,8 @@ import re
 import ipaddress
 from datetime import datetime
 
+from services.subnet_manager import validate_ip_in_subnet
+
 
 def parse_bind_zone(content, zone_type='forward'):
     """Parse BIND zone file content.
@@ -116,6 +118,8 @@ def generate_bind_reverse_zone(subnet, assignments, domain='example.test'):
     octets = str(network.network_address).split('.')
     # For a /24, reverse zone is "third.second.first.in-addr.arpa"
     reverse_zone = f'{octets[2]}.{octets[1]}.{octets[0]}.in-addr.arpa'
+    # PTR names are a last octet, so the zone can only hold this /24
+    zone_cidr = f'{network.network_address}/24'
 
     serial = datetime.now().strftime('%Y%m%d01')
 
@@ -141,6 +145,10 @@ def generate_bind_reverse_zone(subnet, assignments, domain='example.test'):
         ip = a['ip_address']
 
         if not hostname:
+            continue
+
+        if not validate_ip_in_subnet(ip, zone_cidr):
+            lines.append(f'; Skipped {ip} ({hostname}) - not in {reverse_zone}')
             continue
 
         # Get last octet
