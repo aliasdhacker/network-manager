@@ -147,7 +147,7 @@ def parse_dnsmasq_config(content):
             if len(parts) >= 3:
                 # Could be hostname or lease time
                 val = parts[2].strip()
-                if not val[0].isdigit():
+                if val and not val[0].isdigit():
                     host_info['hostname'] = val
                     host_info['name'] = val
 

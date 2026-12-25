@@ -16,10 +16,15 @@ def parse_csv(content):
     Returns:
         dict with 'hosts' list
     """
-    reader = csv.DictReader(io.StringIO(content))
+    # Excel writes semicolons where the comma is the decimal separator
+    header = content.split('\n', 1)[0]
+    delimiter = ';' if ';' in header and ',' not in header else ','
+    reader = csv.DictReader(io.StringIO(content), delimiter=delimiter)
     hosts = []
 
     for row in reader:
+        # A short row has None in the missing columns; an empty cell has ''
+        row = {key: value for key, value in row.items() if value}
         host = {
             'ip': row.get('ip_address', '').strip(),
             'mac': normalize_mac(row.get('mac_address', '')) or row.get('mac_address', '').strip(),
