@@ -54,6 +54,7 @@ def generate_csv(assignments, subnets=None):
     writer.writerow([
         'ip_address', 'mac_address', 'hostname', 'dns_name',
         'subnet_cidr', 'assignment_type', 'device_type', 'location', 'notes',
+        'tags',
     ])
 
     # Build subnet lookup
@@ -68,6 +69,9 @@ def generate_csv(assignments, subnets=None):
         if not subnet_cidr:
             subnet_cidr = row.get('subnet_cidr', '')
 
+        device_id = row.get('device_id')
+        tags = models.get_tags_for_device(device_id) if device_id else []
+
         writer.writerow([
             row.get('ip_address', ''),
             row.get('device_mac') or row.get('mac_address', ''),
@@ -76,8 +80,9 @@ def generate_csv(assignments, subnets=None):
             subnet_cidr,
             row.get('assignment_type', 'static'),
             row.get('device_device_type') or row.get('device_type', ''),
-            '',  # location
-            row.get('description', ''),
+            row.get('device_location', ''),
+            row.get('device_notes') or row.get('description', ''),
+            ','.join(t['name'] for t in tags),
         ])
 
     return output.getvalue()
@@ -190,6 +195,7 @@ def execute_import(parsed, conflict_mode='skip'):
             except Exception:
                 result['errors'] += 1
                 continue
+        host['device_id'] = device_id  # for tagging devices without a MAC
 
         # Find subnet for this IP
         subnet = None
@@ -231,15 +237,15 @@ def execute_import(parsed, conflict_mode='skip'):
         if not tags:
             continue
         mac = normalize_mac(host.get('mac', ''))
-        if mac:
-            device = models.find_device_by_mac(mac)
-            if device:
-                for tag_name in tags:
-                    tag = models.get_tag_by_name(tag_name)
-                    if not tag:
-                        tag_id = models.create_tag(tag_name)
-                    else:
-                        tag_id = tag['id']
-                    models.add_tag_to_device(device['id'], tag_id)
+        device = models.find_device_by_mac(mac) if mac else None
+        device_id = device['id'] if device else host.get('device_id')
+        if device_id:
+            for tag_name in tags:
+                tag = models.get_tag_by_name(tag_name)
+                if not tag:
+                    tag_id = models.create_tag(tag_name)
+                else:
+                    tag_id = tag['id']
+                models.add_tag_to_device(device_id, tag_id)
 
     return result
