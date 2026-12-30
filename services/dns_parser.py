@@ -26,8 +26,9 @@ def parse_bind_zone(content, zone_type='forward'):
         if zone_type == 'forward':
             # Match A records: "hostname  IN  A  192.0.2.50"
             # or: "hostname  A  192.0.2.50"
+            # TTL and class are optional, in either order, in any letter case
             match = re.match(
-                r'^(\S+)\s+(?:\d+\s+)?(?:IN\s+)?A\s+([\d.]+)', line,
+                r'^(\S+)\s+(?:(?:\d+|IN)\s+)*A\s+([\d.]+)', line, re.IGNORECASE,
             )
             if match:
                 hostname = match.group(1).rstrip('.')
@@ -40,7 +41,7 @@ def parse_bind_zone(content, zone_type='forward'):
         elif zone_type == 'reverse':
             # Match PTR records: "50  IN  PTR  hostname.domain."
             match = re.match(
-                r'^(\d+)\s+(?:\d+\s+)?(?:IN\s+)?PTR\s+(\S+)', line,
+                r'^(\d+)\s+(?:(?:\d+|IN)\s+)*PTR\s+(\S+)', line, re.IGNORECASE,
             )
             if match:
                 last_octet = match.group(1)
