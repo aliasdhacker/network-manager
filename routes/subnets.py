@@ -1,6 +1,7 @@
+import io
 import ipaddress
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, make_response
+from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, send_file
 
 from db import models
 from services.subnet_manager import calculate_allocation, get_free_ips, get_all_host_ips
@@ -246,11 +247,9 @@ def export_pdf(subnet_id):
         safe_name = subnet['name'].replace(' ', '_').replace('/', '-')
         filename = f'{safe_name}_{subnet["cidr"].replace("/", "-")}.pdf'
 
-        response = make_response(pdf_bytes)
-        response.headers['Content-Type'] = 'application/pdf'
-        response.headers['Content-Length'] = len(pdf_bytes)
-        response.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
-        response.headers['Cache-Control'] = 'no-cache'
+        # send_file encodes names that are not plain ASCII
+        response = send_file(io.BytesIO(pdf_bytes), mimetype='application/pdf',
+                             as_attachment=True, download_name=filename)
         return response
     except Exception as e:
         flash(f'PDF generation failed: {e}', 'danger')

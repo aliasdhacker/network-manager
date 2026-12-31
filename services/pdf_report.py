@@ -5,11 +5,18 @@ from datetime import datetime
 from fpdf import FPDF
 
 
+# Word processors and phones type these in place of the plain ASCII forms
+_PLAIN = str.maketrans({
+    '\u2018': "'", '\u2019': "'", '\u201c': '"', '\u201d': '"',
+    '\u2013': '-', '\u2014': '-', '\u2026': '...',
+})
+
+
 def _safe(val):
     """Sanitize a value for PDF output: handle None, non-string, and non-latin1 chars."""
     if val is None:
         return ''
-    s = str(val)
+    s = str(val).translate(_PLAIN)
     # Replace characters that Helvetica/Courier can't render
     return s.encode('latin-1', errors='replace').decode('latin-1')
 
@@ -24,7 +31,7 @@ class SubnetPDF(FPDF):
 
     def header(self):
         self.set_font('Helvetica', 'B', 14)
-        self.cell(0, 8, f'{self.subnet_name}  ({self.subnet_cidr})', new_x='LMARGIN', new_y='NEXT')
+        self.cell(0, 8, f'{_safe(self.subnet_name)}  ({self.subnet_cidr})', new_x='LMARGIN', new_y='NEXT')
         self.set_font('Helvetica', '', 8)
         self.set_text_color(120, 120, 120)
         self.cell(0, 4, f'Generated {datetime.now().strftime("%Y-%m-%d %H:%M")}    '
@@ -93,7 +100,7 @@ def generate_subnet_pdf(subnet, assignments, allocation, scan_hosts=None,
 
     if s.get('description'):
         pdf.set_font('Helvetica', 'I', 8)
-        pdf.multi_cell(0, 4, s['description'])
+        pdf.multi_cell(0, 4, _safe(s['description']))
         pdf.ln(4)
 
     # Build scan lookup
