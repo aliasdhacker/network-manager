@@ -32,7 +32,7 @@ def import_file():
         flash('No file uploaded.', 'danger')
         return redirect(url_for('integration.import_page'))
 
-    content = file.read().decode('utf-8', errors='replace')
+    content = file.read().decode('utf-8-sig', errors='replace')
 
     try:
         if format_type == 'isc_dhcp':
