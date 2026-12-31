@@ -16,8 +16,16 @@ def parse_bind_zone(content, zone_type='forward'):
         dict with 'hosts' list (each has name, ip, hostname)
     """
     hosts = []
+    owner = '@'
+    depth = 0  # open parentheses: a record can run over several lines
 
     for line in content.splitlines():
+        # A line that starts with blank space has the owner of the record above
+        indented = line[:1].isspace()
+        code = re.sub(r'"[^"]*"|;.*', '', line).strip()
+        if code and depth == 0 and not indented and not code.startswith('$'):
+            owner = code.split()[0]
+        depth += code.count('(') - code.count(')')
         line = line.strip()
         # Skip comments and directives. SOA and NS records need no filter:
         # the patterns below only match A and PTR records.
@@ -27,6 +35,8 @@ def parse_bind_zone(content, zone_type='forward'):
         if zone_type == 'forward':
             # Match A records: "hostname  IN  A  192.0.2.50"
             # or: "hostname  A  192.0.2.50"
+            if indented and re.match(r'(?:\d+\s+)?(?:IN\s+)?A\s', line):
+                line = f'{owner.rstrip(".")} {line}'
             match = re.match(
                 r'^(\S+)\s+(?:\d+\s+)?(?:IN\s+)?A\s+([\d.]+)', line,
             )
