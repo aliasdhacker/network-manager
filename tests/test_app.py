@@ -75,3 +75,22 @@ def test_device_names_are_escaped_in_the_ip_map(client):
     assert '<img src=x>' not in page
     # Bootstrap renders popover text as HTML, so it must stay escaped there
     assert 'Device: &amp;lt;img src=x&amp;gt;' in page
+
+
+def test_reverse_zone_leaves_out_addresses_from_other_networks(client):
+    token = _token(client)
+    for cidr, name, ip, host in [
+        ('192.0.2.0/24', 'First', '192.0.2.10', 'alpha'),
+        ('198.51.100.0/24', 'Second', '198.51.100.10', 'bravo'),
+    ]:
+        response = client.post('/subnets/', data={
+            'cidr': cidr, 'name': name, 'csrf_token': token})
+        subnet_id = response.location.rsplit('/', 1)[1]
+        client.post(f'/subnets/{subnet_id}/quick-assign',
+                    json={'ip_address': ip, 'hostname': host},
+                    headers={'X-CSRFToken': token})
+
+    zone = client.get('/integration/export/bind_reverse').get_data(as_text=True)
+    records = [line.split() for line in zone.splitlines() if ' PTR ' in line and line[0] != ';']
+    assert records == [['10', 'IN', 'PTR', 'alpha.example.test.']]
+    assert '; Skipped 198.51.100.10 (bravo) - not in 2.0.192.in-addr.arpa' in zone
