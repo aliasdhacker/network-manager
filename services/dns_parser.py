@@ -4,6 +4,9 @@ from datetime import datetime
 
 from services.subnet_manager import validate_ip_in_subnet
 
+# A TTL (seconds, or with units such as 1h30m) or the class, each with its space
+TTL_OR_CLASS = r'(?:(?:(?:\d+[WDHMS])+|\d+|IN)\s+)*'
+
 
 def parse_bind_zone(content, zone_type='forward'):
     """Parse BIND zone file content.
@@ -35,11 +38,11 @@ def parse_bind_zone(content, zone_type='forward'):
         if zone_type == 'forward':
             # Match A records: "hostname  IN  A  192.0.2.50"
             # or: "hostname  A  192.0.2.50"
-            if indented and re.match(r'(?:(?:\d+|IN)\s+)*A\s', line, re.IGNORECASE):
+            if indented and re.match(TTL_OR_CLASS + r'A\s', line, re.IGNORECASE):
                 line = f'{owner.rstrip(".")} {line}'
             # TTL and class are optional, in either order, in any letter case
             match = re.match(
-                r'^(\S+)\s+(?:(?:\d+|IN)\s+)*A\s+([\d.]+)', line, re.IGNORECASE,
+                r'^(\S+)\s+' + TTL_OR_CLASS + r'A\s+([\d.]+)', line, re.IGNORECASE,
             )
             if match:
                 hostname = match.group(1).rstrip('.')
@@ -52,7 +55,7 @@ def parse_bind_zone(content, zone_type='forward'):
         elif zone_type == 'reverse':
             # Match PTR records: "50  IN  PTR  hostname.domain."
             match = re.match(
-                r'^(\d+)\s+(?:(?:\d+|IN)\s+)*PTR\s+(\S+)', line, re.IGNORECASE,
+                r'^(\d+)\s+' + TTL_OR_CLASS + r'PTR\s+(\S+)', line, re.IGNORECASE,
             )
             if match:
                 last_octet = match.group(1)

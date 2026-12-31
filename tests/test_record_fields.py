@@ -1,3 +1,5 @@
+import pytest
+
 from services.dns_parser import parse_bind_zone
 
 
@@ -24,4 +26,23 @@ def test_ptr_records_in_any_case_and_field_order():
     hosts = parse_bind_zone(zone, 'reverse')['hosts']
     assert [(h['ip_last_octet'], h['hostname']) for h in hosts] == [
         ('10', 'alpha.example.test'), ('11', 'bravo.example.test'),
+    ]
+
+
+@pytest.mark.parametrize('fields', [
+    '1h', '1H IN', 'IN 1d', '1w2d', '1h30m IN', '90s', '45M',
+])
+def test_a_record_ttl_may_use_units(fields):
+    zone = (f'alpha {fields} A 192.0.2.10\n'
+            f'      {fields} A 192.0.2.11\n')
+    hosts = parse_bind_zone(zone)['hosts']
+    assert [(h['name'], h['ip']) for h in hosts] == [
+        ('alpha', '192.0.2.10'), ('alpha', '192.0.2.11'),
+    ]
+
+
+def test_ptr_record_ttl_may_use_units():
+    hosts = parse_bind_zone('10 1d IN PTR alpha.example.test.\n', 'reverse')['hosts']
+    assert [(h['ip_last_octet'], h['hostname']) for h in hosts] == [
+        ('10', 'alpha.example.test'),
     ]
