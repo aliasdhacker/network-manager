@@ -173,7 +173,8 @@ def get_ip_assignment(assignment_id):
 def get_assignments_for_subnet(subnet_id, active_only=True):
     db = get_db()
     query = '''SELECT ia.*, d.hostname as device_hostname, d.mac_address as device_mac,
-                      d.device_type as device_device_type
+                      d.device_type as device_device_type,
+                      d.location as device_location, d.notes as device_notes
                FROM ip_assignments ia
                LEFT JOIN devices d ON d.id = ia.device_id'''
     if active_only:
