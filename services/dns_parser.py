@@ -19,10 +19,9 @@ def parse_bind_zone(content, zone_type='forward'):
 
     for line in content.splitlines():
         line = line.strip()
-        # Skip comments, directives, SOA/NS records
+        # Skip comments and directives. SOA and NS records need no filter:
+        # the patterns below only match A and PTR records.
         if not line or line.startswith(';') or line.startswith('$'):
-            continue
-        if 'SOA' in line or 'NS' in line:
             continue
 
         if zone_type == 'forward':
