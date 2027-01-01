@@ -103,9 +103,12 @@ def generate_bind_forward_zone(domain, assignments):
         if not hostname:
             continue
 
-        # Strip domain suffix if present
+        # Strip domain suffix if present; the domain itself is "@". A full name
+        # left without a closing dot would get the domain appended again.
         short_name = hostname
-        if hostname.endswith(f'.{domain}'):
+        if hostname.lower() == domain.lower():
+            short_name = '@'
+        elif hostname.lower().endswith(f'.{domain}'.lower()):
             short_name = hostname[:-(len(domain) + 1)]
 
         lines.append(f'{short_name:<24s}IN      A       {ip}')
@@ -164,8 +167,11 @@ def generate_bind_reverse_zone(subnet, assignments, domain='example.test'):
         # Get last octet
         last_octet = ip.split('.')[-1]
 
-        # Ensure FQDN
-        fqdn = hostname if '.' in hostname else f'{hostname}.{domain}'
+        # Ensure FQDN ("@" is the domain itself)
+        if hostname == '@':
+            fqdn = domain
+        else:
+            fqdn = hostname if '.' in hostname else f'{hostname}.{domain}'
 
         lines.append(f'{last_octet:<8s}IN      PTR     {fqdn}.')
 
