@@ -93,7 +93,8 @@ def execute_import_route():
 @integration_bp.route('/export/<format_type>')
 def export_file(format_type):
     subnet_ids = request.args.getlist('subnet_ids', type=int)
-    domain = request.args.get('domain', 'example.test')
+    # The exports add their own dot after the domain, so drop a typed one
+    domain = request.args.get('domain', '').strip().rstrip('.') or 'example.test'
 
     # Gather data
     subnets = []
